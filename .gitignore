@@ -72,3 +72,11 @@ fyp-topic-verifier.zip
 fyp-topic-verifier/
 *fyp*
 Sh4q_Project_Proposal.docx
+
+# FYP / academic personal material (case-insensitive: gitignore is case-sensitive
+# on Linux, so the earlier lowercase *fyp* glob let "FYP ..." through)
+[Ff][Yy][Pp]*
+PROJECT GUIDELINES.docx
+Sh4q_Updated_Project_Proposal_October_2026.docx
+craap-test.pdf
+chowdeck_detections/
