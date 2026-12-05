@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 from sh4q.plugins.discovery import Discovery
 from .signatures import SIGNATURE_SET_VERSION, match_signatures
@@ -145,6 +146,8 @@ def extract_http_metadata(response) -> dict:
 
 def fingerprint_response(endpoint: str, status: int, response, metadata: dict) -> list[Discovery]:
     headers = {key.lower(): value for key, value in response.headers.items()}
+    parsed = urlsplit(endpoint if "://" in endpoint else f"//{endpoint}")
+    page_host = (parsed.hostname or "").lower()
     findings: dict[str, dict] = {}
 
     def observe(technology: str, category: str, signal: str, version: str = "") -> None:
@@ -170,7 +173,7 @@ def fingerprint_response(endpoint: str, status: int, response, metadata: dict) -
         product = powered_by.split("/", 1)[0].split(" ", 1)[0]
         version_match = re.search(r"/(\d[\w.\-]*)", powered_by)
         observe(product, "runtime-or-framework", f"header:x-powered-by={powered_by}", version_match.group(1) if version_match else "")
-    for matched in match_signatures(metadata, headers):
+    for matched in match_signatures(metadata, headers, page_host=page_host):
         for signal in matched["signals"]:
             observe(matched["technology"], matched["category"], signal, matched["version"])
 

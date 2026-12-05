@@ -479,6 +479,17 @@ def make_discovery_handler(
             "error",
         ))
 
+    async def _ct_truncated(kind, data, source_plugin, scan_target, event_scan_run_id, event) -> None:
+        not_emitted = data.get("not_emitted", 0)
+        if stats is not None:
+            stats["ct_names_not_emitted"] = not_emitted
+        print(status_line(
+            f"INCOMPLETE ct emitted {data.get('emitted', 0)} of "
+            f"{data.get('found', 0)} name(s), capped at {data.get('cap', '?')}; "
+            f"{not_emitted} were not retained",
+            "error",
+        ))
+
     async def _discovered_dns_truncated(kind, data, source_plugin, scan_target, event_scan_run_id, event) -> None:
         not_attempted = data.get("not_attempted", 0)
         if stats is not None:
@@ -682,6 +693,7 @@ def make_discovery_handler(
         "vhost_budget_denied": _vhost_budget_denied,
         "discovered_http_truncated": _discovered_http_truncated,
         "discovered_dns_truncated": _discovered_dns_truncated,
+        "ct_truncated": _ct_truncated,
         "vhost_partial": _vhost_partial,
         "directory_observation": _directory_observation,
         "directory_error": _directory_error,

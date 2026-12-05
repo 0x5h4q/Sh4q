@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Iterable
 
 from .discovery import Discovery
 from .interface import Plugin, PluginMetadata
+from .name_selection import select_names
 from sh4q.scope import ScopeEngine
 from sh4q.cli.branding import status_line
 from sh4q.network import AsyncDNSResolver, DNSResolutionError
@@ -151,40 +152,10 @@ class DiscoveredDNSPlugin(Plugin):
             self._sources.setdefault(name, set()).add(source)
         self._names = self._select(self._sources, self._max_names)
 
-    @staticmethod
-    def _select(sources: dict[str, set[str]], limit: int) -> list[str]:
-        """Choose which names to resolve when there are more than the bound.
-
-        Taking the alphabetically first N is deterministic but systematically
-        biased: on a real target, 500 names drawn from 1513 spent 62% of the
-        budget on hostnames beginning with "c" and never reached anything
-        after "m". Adding a second discovery source made coverage worse,
-        because its output crowded the front of the alphabet.
-
-        Prefer names an operator supplied, then names more than one source
-        found, then spread the remainder evenly across the sorted rest so the
-        sample covers the whole range. Deterministic throughout: the same
-        input always produces the same selection.
-        """
-        operator = sorted(n for n, s in sources.items() if "operator" in s)
-        corroborated = sorted(
-            n for n, s in sources.items() if "operator" not in s and len(s) > 1
-        )
-        single = sorted(
-            n for n, s in sources.items() if "operator" not in s and len(s) == 1
-        )
-
-        chosen: list[str] = operator[:limit]
-        for group in (corroborated, single):
-            remaining = limit - len(chosen)
-            if remaining <= 0:
-                break
-            if len(group) <= remaining:
-                chosen.extend(group)
-            else:
-                step = len(group) / remaining
-                chosen.extend(group[int(index * step)] for index in range(remaining))
-        return sorted(dict.fromkeys(chosen))
+    #: The bounded-selection rule, shared with the certificate-transparency
+    #: stage. Kept as a staticmethod attribute because it is addressed
+    #: directly as ``DiscoveredDNSPlugin._select`` by its own tests.
+    _select = staticmethod(select_names)
 
     def accept_discoveries(
         self, discoveries: list[Discovery], source_plugin: str | None = None
