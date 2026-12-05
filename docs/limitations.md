@@ -99,7 +99,7 @@ This list describes the v1.5.0 boundary. It should be read before judging scan o
 - `scope.ports` gates **inventory as well as contact**. A URL on an unauthorized
   port stays in evidence, where the record of what was observed belongs, but it
   does not become an asset. This matters most for passive sources: a historical
-  URL from `waybackurls` on port 8443 is recorded and reported as refused, not
+  URL from URL history on port 8443 is recorded and reported as refused, not
   added to the graph. The asset graph is the authorized subset, ports included.
   Widen `scope.ports` if you want those origins inventoried.
 
@@ -158,7 +158,7 @@ useful or useless when it is not. Nothing stops you scanning
   Certificate transparency contacts `crt.sh` and `api.certspotter.com` directly
   on every default scan; `certificate_transparency.sources` names them, and
   narrowing that list is the one disclosure control currently available. `--sub` and `--url-history` pass the target to the
-  `subfinder` and `waybackurls` subprocesses, which query their own providers --
+  the `subfinder` subprocess, which queries its own providers --
   Subfinder's configured sources and the Internet Archive respectively -- so
   what they disclose, and to whom, is outside Sh4q's view and outside its
   request limiter. DNS queries go to the system resolver, one per name, which

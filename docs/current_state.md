@@ -203,9 +203,14 @@ Not implemented yet:
 
 - built-in scheduling;
 - proxy configuration;
-- comparison metadata for effective configuration and tool versions;
 - public API, dashboard, worker queue, PostgreSQL deployment, authentication,
   or RBAC.
+
+Comparison metadata for effective configuration and tool versions **was**
+listed here and shipped in v1.5.0: migration 5 records `config_hash`,
+`template_name`, `stages` and `tool_versions` on every scan run. The line
+survived the feature that closed it, and an external documentation
+contribution copied it from here before anyone noticed.
 
 ## Development Order
 

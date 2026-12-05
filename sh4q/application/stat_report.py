@@ -131,8 +131,10 @@ def _stage_registry(config: Sh4qConfig) -> dict[str, dict]:
         },
         "url-history": {
             "name": "url-history",
-            "risk_level": "external-controlled",
-            "required_tool": "waybackurls",
+            # Native HTTP to the Wayback CDX API, not an external process:
+            # no tool to require and nothing for a third party to control.
+            "risk_level": "passive",
+            "required_tool": None,
             "bound": (
                 f"retain up to {enrichment.max_historical_urls} "
                 f"historical URLs"

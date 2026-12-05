@@ -505,7 +505,7 @@ either — `results --names` reports how many names were left past the bound.
 Raising `max_names_resolved` costs DNS lookups, which are fast and not drawn
 from the request budget. Raising `max_hosts_probed` costs HTTP requests, which
 are, and which are rate limited. Raising `max_historical_urls` costs nothing at
-all -- `waybackurls` returns everything in one call and the bound only decides
+all -- the Wayback CDX API returns everything in one call and the bound only decides
 how much is kept -- and it is the bound that binds most often: one target
 returned 14658 URLs against a default of 5000.
 
