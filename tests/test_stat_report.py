@@ -17,7 +17,33 @@ from sh4q.application.stat_report import (
     render_stage_table,
     StagePlan,
 )
+from sh4q.config.schema import Sh4qConfig
 from sh4q.scope import ScopeDecision, ScopeStatus
+
+
+def _narrowed_config() -> Sh4qConfig:
+    """A config that narrows every bound the plan discloses.
+
+    Modelled on the NASA VDP scope file: a gentler rate, a smaller budget,
+    and enrichment bounds moved in both directions, so a plan echoing the
+    schema defaults cannot pass by coincidence.
+    """
+    return Sh4qConfig(**{
+        "scope": {
+            "targets": ["nasa.gov", "globe.gov"],
+            "excluded": ["internal.nasa.gov"],
+            "ports": [80, 443],
+            "allow_private_addresses": False,
+        },
+        "rate_limit": {"requests_per_second": 1.0, "max_concurrent": 2, "budget": 600},
+        "timeout": {"dns_seconds": 5.0, "http_seconds": 15.0},
+        "enrichment": {
+            "max_names_resolved": 3000,
+            "max_hosts_probed": 300,
+            "max_historical_urls": 4000,
+        },
+        "adapters": {"httpx": {"max_endpoints": 150, "timeout_seconds": 120.0}},
+    })
 
 
 def test_plan_scan_default_stages():
@@ -210,6 +236,65 @@ def test_plan_scan_request_budget():
     assert plan.request_budget == 1000
 
 
+def test_plan_budget_follows_config():
+    """The disclosed budget is the config's, not the schema default.
+
+    The dry run printed 1000 requests at 2 req/s while the run it was
+    planning was limited to 600 at 1 req/s, because plan_scan never received
+    the config. The number an operator reads before a federal engagement has
+    to be the number that will be enforced.
+    """
+    plan = plan_scan(target="nasa.gov", config=_narrowed_config())
+    assert plan.request_budget == 600
+    assert "600" in render_scan_plan(plan)
+    assert "1000" not in render_scan_plan(plan)
+
+
+def test_plan_bounds_follow_config():
+    """Every per-stage bound is read from the effective config."""
+    plan = plan_scan(
+        target="nasa.gov",
+        profile="full",
+        config=_narrowed_config(),
+    )
+    bounds = {stage.name: stage.bound for stage in plan.stages}
+    assert "3000" in bounds["discovered-dns"]
+    assert "300 hosts" in bounds["discovered-http"]
+    assert "1 req/s" in bounds["discovered-http"]
+    assert "150" in bounds["httpx-fingerprint"]
+    assert "4000" in bounds["url-history"]
+    assert "15.0s" in bounds["http"]
+    # The schema defaults must not survive anywhere in the table.
+    table = render_stage_table(plan.stages)
+    for default in ("500 ", "200 hosts", "2 req/s", "5000"):
+        assert default not in table, default
+
+
+def test_dry_run_scope_reports_config_perimeter():
+    """The scope section shows the authorised perimeter, not a fixed string."""
+    decision = ScopeDecision(ScopeStatus.ALLOW, "authorized")
+    plan = plan_scan(
+        target="nasa.gov",
+        config=_narrowed_config(),
+        config_path="config/nasa-vdp-scope.yaml",
+        dry_run=True,
+    )
+    output = render_dry_run(plan, decision)
+    assert "nasa.gov, globe.gov" in output
+    assert "internal.nasa.gov" in output
+    assert "config/nasa-vdp-scope.yaml" in output
+    assert "denied" in output
+    assert "default narrow scope" not in output
+
+
+def test_dry_run_scope_labels_the_default():
+    """Without a config file the scope is still named as the default."""
+    decision = ScopeDecision(ScopeStatus.ALLOW, "authorized")
+    plan = plan_scan(target="example.com", dry_run=True)
+    output = render_dry_run(plan, decision)
+    assert "default narrow scope" in output
+
+
 if __name__ == "__main__":
     import sys
 
@@ -233,6 +318,10 @@ if __name__ == "__main__":
         test_render_dry_run_deny,
         test_render_scan_plan_includes_budget,
         test_plan_scan_request_budget,
+        test_plan_budget_follows_config,
+        test_plan_bounds_follow_config,
+        test_dry_run_scope_reports_config_perimeter,
+        test_dry_run_scope_labels_the_default,
     ]
     failed = 0
     for test in tests:

@@ -93,7 +93,33 @@ SIGNATURES = (
 )
 
 
-def match_signatures(metadata: dict, headers: dict[str, str]) -> list[dict]:
+# A cross-origin absolute URL is a *reference*, not evidence that the page itself
+# is built with that technology. The NASA IT Security Warning Banner embeds
+# https://www.nasa.gov/wp-content/themes/nasa/...svg on every host it is served
+# from; matching that path used to label ~30 unrelated hosts "WordPress". Only
+# relative paths and same-host absolute URLs count as HTML markers.
+_ABSOLUTE_URL = re.compile(r"(?:https?:)?//([^/\"'\s<>]+)(?:/[^\"'\s<>]*)?", re.IGNORECASE)
+
+
+def _authority_host(authority: str) -> str:
+    """Host part of a URL authority, dropping a numeric port."""
+    head, sep, tail = authority.rpartition(":")
+    host = head if sep and tail.isdigit() else authority
+    return host.lower()
+
+
+def _same_origin_html(html: str, page_host: str | None) -> str:
+    if not page_host:
+        return html
+    expected = page_host.lower()
+
+    def _replace(match: re.Match) -> str:
+        return match.group(0) if _authority_host(match.group(1)) == expected else "https://external.invalid/"
+
+    return _ABSOLUTE_URL.sub(_replace, html)
+
+
+def match_signatures(metadata: dict, headers: dict[str, str], page_host: str | None = None) -> list[dict]:
     findings = []
     for signature in SIGNATURES:
         signals = []
@@ -101,7 +127,7 @@ def match_signatures(metadata: dict, headers: dict[str, str]) -> list[dict]:
         matched_patterns = 0
         for pattern in signature.patterns:
             pattern_matched = False
-            for value in _field_values(pattern.field, metadata, headers):
+            for value in _field_values(pattern.field, metadata, headers, page_host):
                 match = re.search(pattern.expression, value, flags=re.IGNORECASE)
                 if not match:
                     continue
@@ -122,7 +148,7 @@ def match_signatures(metadata: dict, headers: dict[str, str]) -> list[dict]:
     return findings
 
 
-def _field_values(field: str, metadata: dict, headers: dict[str, str]) -> list[str]:
+def _field_values(field: str, metadata: dict, headers: dict[str, str], page_host: str | None = None) -> list[str]:
     if field.startswith("header:"):
         value = headers.get(field.split(":", 1)[1], "")
         return [value] if value else []
@@ -135,5 +161,5 @@ def _field_values(field: str, metadata: dict, headers: dict[str, str]) -> list[s
     if field == "stylesheet":
         return metadata.get("stylesheets", [])
     if field == "html":
-        return [metadata.get("html_sample", "")]
+        return [_same_origin_html(metadata.get("html_sample", ""), page_host)]
     return []

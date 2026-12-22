@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from sh4q.application import run_scan
+from sh4q.application import default_config, run_scan
 from sh4q.application.stat_report import (
     plan_scan,
     render_dry_run,
@@ -19,7 +19,7 @@ from sh4q.application.stat_report import (
     render_scan_plan,
 )
 from sh4q.adapters import AdapterExecutionError
-from sh4q.config import ConfigFileError, Sh4qConfig, conflicting_template_options, load_config, load_template
+from sh4q.config import ConfigFileError, conflicting_template_options, load_config, load_template
 from sh4q.events.event_log import DurableEventLog
 from sh4q.scope import ScopeEngine
 from sh4q.storage.scan_runs import count_scans, get_scan, latest_scan, list_scans, scan_asset_count
@@ -1007,6 +1007,17 @@ def _main() -> None:
         # This runs before Gate 1 so missing tools and the stage plan are
         # visible before any network activity. Template and profile flags
         # have already been folded into args.sub / args.httpx / etc. above.
+        # The plan is a claim about the limits the scan will enforce, so build
+        # it from the configuration the scan will actually load. Reading the
+        # file here also rejects a bad config before Gate 1 rather than part
+        # way through a run.
+        try:
+            planned_config = (
+                load_config(args.config) if args.config else default_config(args.target)
+            )
+        except ConfigFileError as error:
+            print(f"  Scan failed: {error}")
+            sys.exit(2)
         plan = plan_scan(
             target=args.target,
             sub=args.sub or full_profile,
@@ -1018,6 +1029,9 @@ def _main() -> None:
             katana=args.katana,
             vhosts=args.vhosts or args.vhosts_from_scan,
             directories=args.directories,
+            ct_sources=tuple(planned_config.certificate_transparency.sources),
+            config=planned_config,
+            config_path=args.config,
             dry_run=args.dry_run,
         )
         # A template or flag set requesting a missing external tool fails
@@ -1030,13 +1044,7 @@ def _main() -> None:
         if args.dry_run:
             # Dry run: perform Gate 1, print the resolved scope, stage plan,
             # and planned disclosures, then exit without any network request.
-            if args.config:
-                config = load_config(args.config)
-            else:
-                config = Sh4qConfig(**{
-                    "scope": {"targets": [args.target], "ports": [80, 443]},
-                })
-            scope = ScopeEngine(config)
+            scope = ScopeEngine(planned_config)
             decision = scope.authorize(args.target)
             if args.progress != "quiet":
                 print(render_dry_run(plan, decision))
