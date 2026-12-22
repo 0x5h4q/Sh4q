@@ -154,7 +154,8 @@ Stable current capabilities:
 - scope validation and scoped native networking;
 - DNS, HTTP, CT, discovered-DNS, and discovered-HTTP stages;
 - durable events, evidence, scan ownership, metrics, and SQLite migrations;
-- Subfinder, Waybackurls, HTTPX, JavaScript extraction, and bundle inspection;
+- Subfinder, native Wayback CDX URL history, HTTPX, JavaScript extraction,
+  and bundle inspection;
 - terminal results, scan overview, JSON/CSV/HTML export, redaction, and diff;
 - quiet and JSONL progress modes (via `--progress`);
 - versioned configuration schema and named scan templates;

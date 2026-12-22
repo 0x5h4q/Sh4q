@@ -64,6 +64,21 @@ assert hosts == {"aaa.example.com", "bbb.example.com", "zzz.example.com"}, (
     f"a prefix of the alphabet would have kept only aaa: {sorted(hosts)}"
 )
 
+# A small cap can be smaller than the host count. Hosts assigned no slot
+# cannot be sampled, but selection must still return exactly the bound.
+adapter = URLHistoryAdapter(ScopeEngine(config), max_urls=2)
+small_cap = asyncio.run(run_adapter(
+    adapter,
+    "example.com",
+    urls_for([
+        ("aaa.example.com", 1),
+        ("bbb.example.com", 1),
+        ("zzz.example.com", 1),
+    ]),
+))
+small_batch = next(d for d in small_cap if d.kind == "url_history_batch")
+assert len(small_batch.data["urls"]) == 2
+
 # --- and the scheme is not decided by sort order --------------------------
 mixed = urls_for([("one.example.com", 500), ("two.example.com", 500)], scheme_split=True)
 adapter = URLHistoryAdapter(ScopeEngine(config), max_urls=120)

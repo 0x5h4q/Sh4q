@@ -84,6 +84,16 @@ def test_plan_scan_with_resolve_flag():
     assert "subfinder" not in names
 
 
+def test_url_history_plan_reports_native_risk_and_disclosure():
+    plan = plan_scan(target="example.com", url_history=True)
+    history = next(stage for stage in plan.stages if stage.name == "url-history")
+    assert history.passive is True
+    assert history.required_tool is None
+    by_service = {item.service: item for item in plan.planned_disclosures}
+    assert by_service["web.archive.org"].fidelity == "observed"
+    assert "system resolver" in by_service  # default DNS runs on every scan
+
+
 def test_plan_scan_web_profile():
     """--profile web implies resolve + js + js-bundles."""
     plan = plan_scan(target="example.com", profile="web")
@@ -302,6 +312,7 @@ if __name__ == "__main__":
         test_plan_scan_default_stages,
         test_plan_scan_with_sub_flag,
         test_plan_scan_with_resolve_flag,
+        test_url_history_plan_reports_native_risk_and_disclosure,
         test_plan_scan_web_profile,
         test_plan_scan_full_profile,
         test_plan_scan_template_stages,

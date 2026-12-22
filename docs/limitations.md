@@ -25,11 +25,12 @@ This list describes the v1.5.0 boundary. It should be read before judging scan o
   alphabetically first N spent 62% of a 500-name budget on hostnames beginning
   with `c` and never reached anything after `m`. The selection is deterministic,
   but it is a sample: raise the bound rather than infer absence from it.
-- Historical URLs are selected the same way, spread across hosts rather than
-  truncated. Truncating kept 5000 of 14658 and the loss was systematic rather
-  than proportional: one host was 91% of what survived, 20 hosts appeared out
-  of 51, and all 30 https URLs were discarded -- not because they mattered
-  less, but because `http://` sorts before `https://`.
+- The Wayback CDX API returns the first `max_historical_urls + 1` matching
+  records. Sh4q spreads its retained URLs across hosts within that returned
+  window, but later archive records are not queried. When the extra record is
+  present, the stage reports truncation and the returned count is a lower
+  bound, not the total number in the archive. Raising the bound widens the
+  window; absence from the result does not establish absence from the archive.
 - A stage cut off at its deadline keeps what it completed rather than
   discarding it. `discovered-dns`, `discovered-http`, `vhost-discovery`,
   `directory-discovery`, `http`, `ct` and `javascript-bundles` all do this.
