@@ -888,7 +888,7 @@ def render_summary(
         ("Technologies", summary.technologies),
         ("Historical URLs", getattr(summary, "historical_urls", 0)),
         ("Historical URLs rejected", getattr(summary, "historical_urls_rejected", 0)),
-        ("Historical URLs truncated", getattr(summary, "historical_urls_truncated", 0)),
+        ("Historical URLs omitted (at least)", getattr(summary, "historical_urls_truncated", 0)),
         ("Total unique assets", summary.discoveries),
         ("Asset links (relationships)", summary.relationships),
         ("Evidence from this scan", summary.evidence_this_scan),

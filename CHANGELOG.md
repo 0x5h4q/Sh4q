@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### URL-history accuracy and deadlines
+
+The native Wayback CDX stage no longer identifies itself as an external tool.
+Its request asks for one record beyond the retention limit so a larger archive
+is reported as truncated. The returned count is a lower bound because CDX
+returns the first matching records; later archive hosts may still be unseen.
+Selection also handles a URL limit smaller than the number of returned hosts,
+and the blocking CDX request now runs outside the event loop so stage deadlines
+can take effect.
+
 ### Fingerprint false positive: cross-origin asset URLs
 
 HTML signature markers ran against the whole page, so a page that merely

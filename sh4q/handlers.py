@@ -303,8 +303,10 @@ def make_discovery_handler(
         display_bounded(
             "historical URL notices",
             status_line(
-                f"URL history limited to {data.get('retained', 0)} of {data.get('available', '?')} URLs; "
-                "raw provider output remains in evidence", "error"
+                f"URL history retained {data.get('retained', 0)} of "
+                f"{'at least ' if data.get('available_at_least') else ''}"
+                f"{data.get('available', '?')} returned URL(s); "
+                "later archive records may not have been queried", "error"
             ),
             limit=1,
         )

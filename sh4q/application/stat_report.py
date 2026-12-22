@@ -131,13 +131,15 @@ def _stage_registry(config: Sh4qConfig) -> dict[str, dict]:
         },
         "url-history": {
             "name": "url-history",
-            "risk_level": "external-controlled",
-            "required_tool": "waybackurls",
+            # Native HTTP to the Wayback CDX API, not an external process:
+            # no tool to require and nothing for a third party to control.
+            "risk_level": "passive",
+            "required_tool": None,
             "bound": (
                 f"retain up to {enrichment.max_historical_urls} "
                 f"historical URLs"
             ),
-            "passive": False,
+            "passive": True,
         },
         "javascript-extraction": {
             "name": "javascript-extraction",
@@ -427,12 +429,8 @@ def plan_scan(
 
     planned = planned_disclosures(
         ct_sources=ct_sources,
-        adapters=tuple(
-            sp.required_tool
-            for sp in stage_plans
-            if sp.required_tool is not None
-        ),
-        resolves_names=flags["resolve"] or flags["sub"],
+        adapters=tuple(sp.name for sp in stage_plans),
+        resolves_names=True,  # the default DNS stage resolves the target
     )
 
     return ScanPlan(
