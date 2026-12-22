@@ -256,12 +256,12 @@ The rest of the working order is:
 2. **Execution identity** — complete. Schema migration v4 → v5 records
    `config_hash`, `template_name`, `stages`, and `tool_versions` on every
    scan run (see above).
-3. **v1.5.0.** Release candidate ready: schema migration complete, all
-   acceptance checks pass (offline suite 109/109, documentation QA, config
-   schema version).
+3. **v1.5.0** — released. Schema migration and execution identity shipped;
+   release acceptance is recorded in the checklist below.
 4. **Read seam** — 63 raw `.execute()` calls across 12 modules outside
    `storage/` (16 in `application/results.py`, 16 in `events/event_log.py`, 10
-   in `exporter.py`). `StorageRepository` covers only write methods. → v1.6.0.
+   in `exporter.py`). `StorageRepository` covers only write methods. This is a
+   candidate for v1.6.0, subject to the narrower case below.
 
    **Two of the three original justifications have since been met, and the
    case should not be inherited unexamined.** Storage hardening centralised
