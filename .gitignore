@@ -66,6 +66,9 @@ local/
 # Exported Sigma rule directories from `export --format sigma`
 detections/
 
+# Wiki content (separate git repository; contributed to docs/wiki/ instead)
+/wiki/
+
 # FYP supervisor material: carries shared institutional credentials
 Mendeley and Database mail.docx
 fyp-topic-verifier.zip
