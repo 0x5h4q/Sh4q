@@ -50,6 +50,7 @@ OFFLINE_TESTS = (
     "test_fingerprint_output_pipeline.py",
     "test_http_reporting.py",
     "test_html_report.py",
+    "test_limit_contract.py",
     "test_javascript_extraction.py",
     "test_javascript_extraction_plugin.py",
     "test_javascript_extraction_pipeline.py",
