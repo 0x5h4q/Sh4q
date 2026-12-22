@@ -68,7 +68,7 @@ replacement for every security tool.
 flowchart LR
     T1[subfinder] --> J[join output files]
     T2[httpx] --> J
-    T3[waybackurls] --> J
+    T3[Wayback CDX API] --> J
     J --> F[filter names by hand]
     F --> M{"in scope?"}
     M -.->|checked by eye| R[results]
@@ -379,7 +379,8 @@ If Subfinder is installed:
 sh4q scan your-domain.example --sub
 ```
 
-For passive Wayback URL history, install `waybackurls` separately and opt in:
+For passive Wayback URL history (no external tool needed -- sh4q queries the
+Wayback CDX API directly):
 
 ```bash
 sh4q scan your-domain.example --url-history

@@ -1,5 +1,71 @@
 # Changelog
 
+## Unreleased
+
+### URL-history accuracy and deadlines
+
+The native Wayback CDX stage no longer identifies itself as an external tool.
+Its request asks for one record beyond the retention limit so a larger archive
+is reported as truncated. The returned count is a lower bound because CDX
+returns the first matching records; later archive hosts may still be unseen.
+Selection also handles a URL limit smaller than the number of returned hosts,
+and the blocking CDX request now runs outside the event loop so stage deadlines
+can take effect.
+
+### Fingerprint false positive: cross-origin asset URLs
+
+HTML signature markers ran against the whole page, so a page that merely
+*linked* to a `/wp-content/` URL on another host was labelled WordPress. The
+stock NASA IT Security Warning Banner embeds
+`https://www.nasa.gov/wp-content/themes/nasa/...svg` on every host it serves,
+and a real scan reported ~30 unrelated hosts as WordPress.
+
+HTML markers now ignore absolute URLs whose host differs from the page host;
+relative paths and same-host absolute URLs still count, and `meta:generator`
+remains an independent signal. Covered by a regression test in
+`tests/test_native_fingerprints.py`.
+
+### Certificate-transparency emission cap
+
+The `ct` stage now bounds how many discovered names it emits into the durable
+event bus, instead of emitting everything the providers return.
+
+A real scan of `nasa.gov` is what prompted this: certificate transparency
+returned ~131,000 names for the apex across three providers, every one became a
+durable event, and the bus drained at roughly 5.5 events/sec — about 5.7 hours
+before any later stage could start. `enrichment.max_names_resolved` was 3,000,
+so ~128,000 of those events were written for names nothing would ever resolve.
+The bound that mattered governed consumption, and nothing governed emission.
+
+- New config key `certificate_transparency.max_names_emitted` (default `None`).
+  `None` follows `enrichment.max_names_resolved`; either way the effective cap
+  is **clamped** to that value, so emission can never exceed what enrichment
+  will consume.
+- Selection within the bound uses the same deterministic spread-selection the
+  other enrichment bounds use, extracted to `sh4q/plugins/name_selection.py` and
+  now shared with `discovered-dns`. Provider agreement is the first tier, so a
+  name two CT providers reported outranks one only a single provider saw.
+- A capped stage emits a `ct_truncated` record (`emitted`, `found`,
+  `not_emitted`, `cap`) and reports as cut off rather than as a clean
+  completion, consistent with every other bounded stage.
+- The pre-scan plan and `--dry-run` disclose the effective cap.
+
+### Pre-scan plan reflects the configuration
+
+`plan_scan` never received the config, so the stage disclosure and dry-run
+printed schema defaults — a 1 req/s, 600-request configuration was shown
+2 req/s and 1,000 requests, and the scope section printed the literal
+`80, 443 (default narrow scope)` whatever the config said.
+
+- Every per-stage bound, the request budget, and the CT source list are now
+  read from the configuration the scan will actually load.
+- The dry-run scope section reports the real perimeter: authorised roots,
+  exclusions, ports, private-address policy, and the config file path.
+- A malformed config file is now rejected before Gate 1 rather than part way
+  through a run.
+- `scan_runner._default_config` is now public as `default_config`, so the
+  plan and the runner cannot disagree about what "no `--config`" means.
+
 ## 1.5.0 - 2026-11-02
 
 Execution identity release. Every scan now records its execution context so

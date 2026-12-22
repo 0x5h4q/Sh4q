@@ -25,11 +25,12 @@ This list describes the v1.5.0 boundary. It should be read before judging scan o
   alphabetically first N spent 62% of a 500-name budget on hostnames beginning
   with `c` and never reached anything after `m`. The selection is deterministic,
   but it is a sample: raise the bound rather than infer absence from it.
-- Historical URLs are selected the same way, spread across hosts rather than
-  truncated. Truncating kept 5000 of 14658 and the loss was systematic rather
-  than proportional: one host was 91% of what survived, 20 hosts appeared out
-  of 51, and all 30 https URLs were discarded -- not because they mattered
-  less, but because `http://` sorts before `https://`.
+- The Wayback CDX API returns the first `max_historical_urls + 1` matching
+  records. Sh4q spreads its retained URLs across hosts within that returned
+  window, but later archive records are not queried. When the extra record is
+  present, the stage reports truncation and the returned count is a lower
+  bound, not the total number in the archive. Raising the bound widens the
+  window; absence from the result does not establish absence from the archive.
 - A stage cut off at its deadline keeps what it completed rather than
   discarding it. `discovered-dns`, `discovered-http`, `vhost-discovery`,
   `directory-discovery`, `http`, `ct` and `javascript-bundles` all do this.
@@ -99,7 +100,7 @@ This list describes the v1.5.0 boundary. It should be read before judging scan o
 - `scope.ports` gates **inventory as well as contact**. A URL on an unauthorized
   port stays in evidence, where the record of what was observed belongs, but it
   does not become an asset. This matters most for passive sources: a historical
-  URL from `waybackurls` on port 8443 is recorded and reported as refused, not
+  URL from URL history on port 8443 is recorded and reported as refused, not
   added to the graph. The asset graph is the authorized subset, ports included.
   Widen `scope.ports` if you want those origins inventoried.
 
@@ -158,7 +159,7 @@ useful or useless when it is not. Nothing stops you scanning
   Certificate transparency contacts `crt.sh` and `api.certspotter.com` directly
   on every default scan; `certificate_transparency.sources` names them, and
   narrowing that list is the one disclosure control currently available. `--sub` and `--url-history` pass the target to the
-  `subfinder` and `waybackurls` subprocesses, which query their own providers --
+  the `subfinder` subprocess, which queries its own providers --
   Subfinder's configured sources and the Internet Archive respectively -- so
   what they disclose, and to whom, is outside Sh4q's view and outside its
   request limiter. DNS queries go to the system resolver, one per name, which

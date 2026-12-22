@@ -61,6 +61,15 @@ class CertificateTransparencyConfig(BaseModel):
 
     sources: list[str] = Field(default_factory=lambda: list(DEFAULT_CT_SOURCES))
 
+    #: How many discovered names the stage may emit into the durable event
+    #: bus. ``None`` follows ``enrichment.max_names_resolved``, and the
+    #: effective cap is clamped to it either way: emission can never exceed
+    #: what enrichment will consume. NASA's CT history returned ~131,000
+    #: names for one apex against a 3,000-name resolution bound, and every
+    #: one became a durable event -- six hours of SQLite writes for names
+    #: nothing would ever resolve.
+    max_names_emitted: int | None = Field(default=None, ge=1, le=200000)
+
     @field_validator("sources")
     @classmethod
     def _known_sources(cls, value: list[str]) -> list[str]:

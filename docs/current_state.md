@@ -154,7 +154,8 @@ Stable current capabilities:
 - scope validation and scoped native networking;
 - DNS, HTTP, CT, discovered-DNS, and discovered-HTTP stages;
 - durable events, evidence, scan ownership, metrics, and SQLite migrations;
-- Subfinder, Waybackurls, HTTPX, JavaScript extraction, and bundle inspection;
+- Subfinder, native Wayback CDX URL history, HTTPX, JavaScript extraction,
+  and bundle inspection;
 - terminal results, scan overview, JSON/CSV/HTML export, redaction, and diff;
 - quiet and JSONL progress modes (via `--progress`);
 - versioned configuration schema and named scan templates;
@@ -203,9 +204,14 @@ Not implemented yet:
 
 - built-in scheduling;
 - proxy configuration;
-- comparison metadata for effective configuration and tool versions;
 - public API, dashboard, worker queue, PostgreSQL deployment, authentication,
   or RBAC.
+
+Comparison metadata for effective configuration and tool versions **was**
+listed here and shipped in v1.5.0: migration 5 records `config_hash`,
+`template_name`, `stages` and `tool_versions` on every scan run. The line
+survived the feature that closed it, and an external documentation
+contribution copied it from here before anyone noticed.
 
 ## Development Order
 

@@ -66,7 +66,6 @@ OPTIONAL_DEPENDENCIES = (
         "go install -v github.com/projectdiscovery/httpx/cmd/httpx@latest",
         identity=is_projectdiscovery_httpx,
     ),
-    Dependency("waybackurls", "waybackurls", "go install github.com/tomnomnom/waybackurls@latest"),
     Dependency("katana", "katana", "go install -v github.com/projectdiscovery/katana/cmd/katana@latest"),
 )
 
@@ -94,7 +93,17 @@ def dependency_status() -> dict[str, str | None]:
 
 
 def required_dependencies(*, subfinder=False, httpx=False, url_history=False, katana=False) -> list[Dependency]:
-    requested = {"subfinder": subfinder, "httpx": httpx, "waybackurls": url_history, "katana": katana}
+    """Which external executables the requested stages actually need.
+
+    `url_history` is accepted and deliberately maps to nothing. The stage
+    once shelled out to `waybackurls`; it now queries the Wayback CDX API
+    over HTTP and runs no subprocess at all. While the mapping survived the
+    migration, `--url-history` was refused before Gate 1 on any machine
+    without that binary on PATH -- a hard block for a tool the stage never
+    invokes.
+    """
+    del url_history  # no executable backs this stage any more
+    requested = {"subfinder": subfinder, "httpx": httpx, "katana": katana}
     return [item for item in OPTIONAL_DEPENDENCIES if requested[item.name]]
 
 

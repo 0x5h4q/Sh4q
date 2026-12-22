@@ -166,10 +166,20 @@ async def _probe_tool_versions(
     return json.dumps(versions, sort_keys=True) if versions else ""
 
 
-def _default_config(target: str) -> Sh4qConfig:
+def default_config(target: str) -> Sh4qConfig:
+    """The configuration a scan runs under when no ``--config`` is given.
+
+    Public because the CLI plans the scan before calling the runner, and a
+    plan built from a different default would disclose bounds the run does
+    not use.
+    """
     return Sh4qConfig(**{
         "scope": {"targets": [target], "ports": [80, 443]},
     })
+
+
+#: Retained name for the pre-1.6 private spelling.
+_default_config = default_config
 
 
 def _secure_output_paths(directory: str, database: str) -> None:
@@ -206,7 +216,7 @@ async def run_scan(
     start = time.monotonic()
     scan_started_at = datetime.now(timezone.utc).isoformat()
 
-    config = load_config(config_path) if config_path else _default_config(target)
+    config = load_config(config_path) if config_path else default_config(target)
     config_hash = _config_hash(config)
 
     # Resolve the stage list that will run, for execution identity.
