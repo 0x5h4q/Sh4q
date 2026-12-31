@@ -461,7 +461,7 @@ pre {{ overflow-x: auto; margin: 0; padding: 14px; background: var(--surface-2);
 <div class="stat"><strong>{len(metadata["evidence"])}</strong>evidence records</div>
 <div class="stat"><strong>{len(metadata["failures"])}</strong>failures</div>
 <div class="stat"><strong>{len(metadata["stages"])}</strong>stages</div>
-<div class="stat"><strong>{metadata["historical_urls_truncated"]}</strong>history truncated</div>
+<div class="stat"><strong>{metadata["historical_urls_truncated"]}</strong>history URLs omitted (at least)</div>
 <div class="stat"><strong>{metadata["historical_urls_rejected"]}</strong>history rejected</div>
 <div class="stat"><strong>{len(metadata["javascript"])}</strong>JavaScript observations</div>
 <div class="stat"><strong>{len(metadata["vhosts"])}</strong>vhost observations</div>

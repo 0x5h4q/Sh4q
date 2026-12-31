@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from urllib.parse import urlsplit
 from sh4q.storage.db import node_timestamp_columns, open_sync_database, row_identifier
+from sh4q.storage.paging import cap_rows, row_cap
 from sh4q.storage.errors import CorruptRecordError
 from sh4q.storage.json_fields import MALFORMED, decode_object
 
@@ -79,24 +80,6 @@ SOURCE_ALIASES = {
 }
 
 
-# `limit=None` means "every matching row", which is what a count needs: deriving
-# a total from a second, hand-written COUNT query would give each view two
-# sources of truth, and they drift.
-#
-# A requested limit is honoured as asked. These functions used to clamp it to
-# 1000 silently, so `list_assets(limit=5000)` returned 1000 rows and reported
-# nothing unusual -- which is how `results --names` came to tell an operator
-# "1000 hostname(s)" when the scan had recorded 1209.
-
-
-def _row_cap(limit: int | None) -> int:
-    """SQL LIMIT for a requested row count. SQLite reads -1 as no limit."""
-    return -1 if limit is None else max(1, limit)
-
-
-def _capped(rows: list, limit: int | None) -> list:
-    """Apply a requested row count to rows already filtered in Python."""
-    return rows if limit is None else rows[: max(1, limit)]
 
 
 def friendly_technology_source(source: str) -> str:
@@ -124,7 +107,7 @@ def list_javascript_observations(
         query += " AND kind = ?"
         params.append(f"javascript_{kind}")
     query += " ORDER BY captured_at, kind LIMIT ?"
-    params.append(_row_cap(limit))
+    params.append(row_cap(limit))
     with open_sync_database(database) as db:
         rows = db.execute(
             query.format(record_id=row_identifier(db, "evidence")), params
@@ -182,7 +165,7 @@ def list_javascript_observations(
         )
         for item in observations
     ]
-    return _capped(observations, limit)
+    return cap_rows(observations, limit)
 
 
 def list_technology_observations(
@@ -298,7 +281,7 @@ def list_assets(
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
     query += " ORDER BY type, value LIMIT ?"
-    params.append(_row_cap(limit))
+    params.append(row_cap(limit))
     with open_sync_database(database) as db:
         if scan_id:
             source_clause = ""
@@ -312,7 +295,7 @@ def list_assets(
                 WHERE sa.scan_run_id = ? AND (? IS NULL OR n.type = ?)
                 """ + source_clause + """
                 ORDER BY n.type, n.value LIMIT ?""",
-                (scan_id, asset_type, asset_type, *source_params, _row_cap(limit)),
+                (scan_id, asset_type, asset_type, *source_params, row_cap(limit)),
             ).fetchall()
             assets = []
             for row in scan_rows:
@@ -338,7 +321,7 @@ def list_assets(
                 if attributes is MALFORMED:
                     continue
                 assets.append(ResultRow(row[0], row[1], attributes, row[3], row[4]))
-            return _capped(
+            return cap_rows(
                 [asset for asset in assets if _matches_target(asset, normalized)], limit
             )
         rows = db.execute(query, params).fetchall()
@@ -362,7 +345,7 @@ def list_assets(
                 ORDER BY ip.value
                 LIMIT ?
                 """,
-                (normalized, f"%.{normalized}", _row_cap(limit)),
+                (normalized, f"%.{normalized}", row_cap(limit)),
             ).fetchall()
             assets = []
             for row in ip_rows:
@@ -394,7 +377,7 @@ def list_assets(
                 if attributes is MALFORMED:
                     continue
                 technologies.append(ResultRow(row[0], row[1], attributes, row[3], row[4]))
-            return _capped([
+            return cap_rows([
                 item for item in technologies
                 if any(
                     _matches_target(url, normalized)
@@ -442,7 +425,7 @@ def list_inventory_history(
         for row in assets
     ]
     history.sort(key=lambda row: _timestamp_key(row.first_seen), reverse=True)
-    return _capped(history, limit)
+    return cap_rows(history, limit)
 
 
 def _timestamp_key(value: str) -> float:

@@ -8,6 +8,7 @@ import aiosqlite
 
 from .event import Event
 from sh4q.storage.db import open_database
+from sh4q.storage.paging import row_cap
 from sh4q.storage.errors import CorruptRecordError
 from sh4q.storage.json_fields import MALFORMED, decode_object
 
@@ -38,11 +39,6 @@ def _event_filter(status: str | None, target: str | None) -> tuple[str, list[obj
         parameters.append(target)
     clause = (" WHERE " + " AND ".join(conditions)) if conditions else ""
     return clause, parameters
-
-
-def _limit_clause(limit: int | None) -> str:
-    """`None` means every matching row, which is what a count needs."""
-    return "" if limit is None else " LIMIT ?"
 
 
 @dataclass(frozen=True)
@@ -192,9 +188,8 @@ class DurableEventLog:
     ) -> list[EventLogRecord]:
         clause, parameters = _event_filter(status, target)
         query = f"SELECT * FROM event_log{clause} ORDER BY updated_at DESC"
-        query += _limit_clause(limit)
-        if limit is not None:
-            parameters.append(max(1, limit))
+        query += " LIMIT ?"
+        parameters.append(row_cap(limit))
         async with open_database(self._db_path, "list event records") as db:
             db.row_factory = aiosqlite.Row
             rows = await (await db.execute(query, parameters)).fetchall()
@@ -244,9 +239,8 @@ class DurableEventLog:
             FROM event_log{clause}
             GROUP BY target, source_plugin, discovery_kind, status
             ORDER BY last_updated DESC"""
-        query += _limit_clause(limit)
-        if limit is not None:
-            parameters.append(max(1, limit))
+        query += " LIMIT ?"
+        parameters.append(row_cap(limit))
         async with open_database(self._db_path, "event log") as db:
             rows = await (await db.execute(query, parameters)).fetchall()
         return [EventLogSummary(*row) for row in rows]

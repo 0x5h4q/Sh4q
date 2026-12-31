@@ -86,7 +86,7 @@ class DisclosureLedger:
         )
 
 
-def _adapter_manifest() -> dict[str, tuple[tuple[str, ...], str]]:
+def _adapter_manifest() -> dict[str, tuple[tuple[str, ...], str, str]]:
     """Which third parties each external tool is documented to contact.
 
     Imported lazily: the adapters pull in the network and scope layers, and
@@ -158,11 +158,11 @@ def summarize_disclosures(
 
     manifest = _adapter_manifest()
     for adapter in sorted(adapters_run):
-        services, detail = manifest.get(adapter, ((), ""))
+        services, fidelity, detail = manifest.get(adapter, ((), DECLARED, ""))
         for service in services:
             disclosures.append(Disclosure(
                 service=service,
-                fidelity=DECLARED,
+                fidelity=fidelity,
                 via=adapter,
                 subjects=1,
                 detail=detail,
@@ -202,10 +202,10 @@ def planned_disclosures(
         ))
     manifest = _adapter_manifest()
     for adapter in adapters:
-        services, detail = manifest.get(adapter, ((), ""))
+        services, fidelity, detail = manifest.get(adapter, ((), DECLARED, ""))
         for service in services:
             planned.append(Disclosure(
-                service=service, fidelity=DECLARED, via=adapter,
+                service=service, fidelity=fidelity, via=adapter,
                 subjects=0, detail=detail,
             ))
     if resolves_names:

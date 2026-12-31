@@ -38,3 +38,48 @@ assert findings["Bootstrap"]["version"] == "5.3.3"
 assert all(item.data["signature_version"] == "2026.08.2" for item in discoveries)
 assert all(item.data["detection_method"] == "offline-signature" for item in discoveries)
 print("native fingerprint signature test passed")
+
+# Regression: the NASA IT Security Warning Banner embeds
+# https://www.nasa.gov/wp-content/themes/nasa/...svg on every host it is served
+# from. A cross-origin reference is not evidence the page itself is WordPress,
+# so it must not be reported as such. Same-host absolute and relative markers
+# must still count.
+def _tech(endpoint: str, html: bytes) -> dict:
+    response = httpx.Response(
+        200,
+        request=httpx.Request("GET", endpoint),
+        headers=[("server", "Apache"), ("content-type", "text/html")],
+        content=html,
+    )
+    metadata = extract_http_metadata(response)
+    return {
+        item.data["technologies"][0]: item.data
+        for item in fingerprint_response(str(response.url), response.status_code, response, metadata)
+    }
+
+
+external_banner = _tech(
+    "https://goldsmr2.gesdisc.eosdis.nasa.gov/",
+    b"<html><head><title>NASA IT Security Warning Banner</title></head><body>"
+    b"<a href=\"https://www.nasa.gov\"><img src=\"https://www.nasa.gov/wp-content/themes/nasa/assets/images/nasa-logo.svg\"></a>"
+    b"</body></html>",
+)
+assert "WordPress" not in external_banner, external_banner
+
+same_host = _tech(
+    "https://www.nasa.gov/",
+    b"<html><head><title>wp</title></head><body>"
+    b"<script src=\"https://www.nasa.gov/wp-content/themes/nasa/app.js\"></script>"
+    b"</body></html>",
+)
+assert "WordPress" in same_host, same_host
+
+relative = _tech(
+    "https://other.example/",
+    b"<html><head><title>rel</title></head><body>"
+    b"<script src=\"/wp-content/themes/x/app.js\"></script>"
+    b"</body></html>",
+)
+assert "WordPress" in relative, relative
+
+print("native fingerprint external-asset regression test passed")

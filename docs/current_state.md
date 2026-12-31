@@ -154,7 +154,8 @@ Stable current capabilities:
 - scope validation and scoped native networking;
 - DNS, HTTP, CT, discovered-DNS, and discovered-HTTP stages;
 - durable events, evidence, scan ownership, metrics, and SQLite migrations;
-- Subfinder, Waybackurls, HTTPX, JavaScript extraction, and bundle inspection;
+- Subfinder, native Wayback CDX URL history, HTTPX, JavaScript extraction,
+  and bundle inspection;
 - terminal results, scan overview, JSON/CSV/HTML export, redaction, and diff;
 - quiet and JSONL progress modes (via `--progress`);
 - versioned configuration schema and named scan templates;
@@ -203,9 +204,14 @@ Not implemented yet:
 
 - built-in scheduling;
 - proxy configuration;
-- comparison metadata for effective configuration and tool versions;
 - public API, dashboard, worker queue, PostgreSQL deployment, authentication,
   or RBAC.
+
+Comparison metadata for effective configuration and tool versions **was**
+listed here and shipped in v1.5.0: migration 5 records `config_hash`,
+`template_name`, `stages` and `tool_versions` on every scan run. The line
+survived the feature that closed it, and an external documentation
+contribution copied it from here before anyone noticed.
 
 ## Development Order
 
@@ -256,16 +262,31 @@ The rest of the working order is:
 2. **Execution identity** — complete. Schema migration v4 → v5 records
    `config_hash`, `template_name`, `stages`, and `tool_versions` on every
    scan run (see above).
-3. **v1.5.0.** Release candidate ready: schema migration complete, all
-   acceptance checks pass (offline suite 108/108, documentation QA, config
-   schema version).
+3. **v1.5.0** — released. Schema migration and execution identity shipped;
+   release acceptance is recorded in the checklist below.
 4. **Read seam** — 63 raw `.execute()` calls across 12 modules outside
    `storage/` (16 in `application/results.py`, 16 in `events/event_log.py`, 10
-   in `exporter.py`). `StorageRepository` covers only write methods. Worth
-   doing on its own merits, not as PostgreSQL preparation: there is no single
-   place enforcing that `limit=None` means every row, which *is* the reporting
-   invariant; nothing testable against a fake; and a schema change ripples into
-   12 files. → v1.6.0.
+   in `exporter.py`). `StorageRepository` covers only write methods. This is a
+   candidate for v1.6.0, subject to the narrower case below.
+
+   **Two of the three original justifications have since been met, and the
+   case should not be inherited unexamined.** Storage hardening centralised
+   connection handling: `open_sync_database(path, operation)` is now the single
+   error-wrapped opener used by all nine application modules, so a schema
+   change no longer ripples into twelve independent connection sites. And the
+   limit contract — `limit=None` means every matching row, which *is* the
+   reporting invariant — now has one home in `storage/paging.py`, with
+   `results.py` and `events/event_log.py` both calling it;
+   `tests/test_limit_contract.py` asserts they agree and that neither
+   historical clamp (1000 and 500) can return.
+
+   What remains is the justification that still holds in full: **nothing is
+   testable against a fake.** Every read is an inline SQL string against a real
+   SQLite file, so a reader cannot be exercised without a database on disk, and
+   a query's behaviour can only be asserted through its results. That is a real
+   cost and a legitimate reason to do the work — but it is one reason, not
+   three, and the scope should be argued on it rather than on the original
+   three-part case.
 
 **Recorded but not on the near-term order:** Challenge-Aware Response
 Classification (see `docs/v1_roadmap.md`). It is deliberately not scheduled for

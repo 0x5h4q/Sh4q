@@ -8,7 +8,6 @@
 - Internet access during dependency installation.
 - Subfinder only if `--sub` will be used.
 - ProjectDiscovery httpx only if `--httpx` will be used.
-- Waybackurls only if `--url-history` will be used.
 - Katana only if `--katana` will be used.
 
 The project workflow targets Python 3.11, 3.12, and 3.13. GitHub Actions is

@@ -87,12 +87,26 @@ async def main() -> None:
             "a provider that failed was still told the target"
         )
 
-        # --- declared: what a subprocess is documented to contact --------
+        # --- fidelity is per adapter, not per "is an adapter" ------------
+        # url-history once shelled out to `waybackurls`, so the archive
+        # contact could only be inferred from what that tool documents. It
+        # now queries the Wayback CDX API over HTTP from inside sh4q, so the
+        # contact is observed. Reporting it as declared outlived the
+        # migration and understated what sh4q knows about its own traffic:
+        # the ledger's whole purpose is to separate what it saw from what it
+        # is guessing, so a wrong tier there is worse than a missing row.
         archive = by_service["web.archive.org"]
-        assert archive.fidelity == DECLARED
+        assert archive.fidelity == OBSERVED, (
+            "sh4q issues the archive request itself; that is observed, not declared"
+        )
         assert archive.via == "url-history"
+
+        # Subfinder is the genuine declared case and must stay that way:
+        # it queries sources sh4q never sees.
         subfinder = next(d for d in ledger.disclosures if d.via == "subfinder")
-        assert subfinder.fidelity == DECLARED
+        assert subfinder.fidelity == DECLARED, (
+            "subfinder's own sources are unobservable; this tier must not drift"
+        )
         assert "version" in subfinder.detail.lower(), (
             "a tool's real source list is version-dependent and must say so"
         )
@@ -110,7 +124,9 @@ async def main() -> None:
         )
 
         assert ledger.scan_id == SCAN
-        assert len(ledger.observed) == 4 and len(ledger.declared) == 2, (
+        # Five observed (three CT providers, the archive, the resolver) and
+        # one declared (subfinder). The split is the point of the ledger.
+        assert len(ledger.observed) == 5 and len(ledger.declared) == 1, (
             [(d.service, d.fidelity) for d in ledger.disclosures]
         )
 

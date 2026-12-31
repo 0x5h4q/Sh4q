@@ -9,7 +9,7 @@
   <a href="https://github.com/0x5h4q/Sh4q/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-167d76.svg" alt="MIT License"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.11%2B-3776ab.svg" alt="Python 3.11+"></a>
   <a href="https://github.com/0x5h4q/Sh4q"><img src="https://img.shields.io/badge/platform-Linux-lightgrey.svg" alt="Linux"></a>
-  <img src="https://img.shields.io/badge/offline%20suite-108%20checks-2ea043.svg" alt="108 offline checks">
+  <img src="https://img.shields.io/badge/offline%20suite-109%20checks-2ea043.svg" alt="109 offline checks">
 </p>
 
 <p align="center"><strong>Know what you touched. Know why. Know it was authorised.</strong></p>
@@ -68,7 +68,7 @@ replacement for every security tool.
 flowchart LR
     T1[subfinder] --> J[join output files]
     T2[httpx] --> J
-    T3[waybackurls] --> J
+    T3[Wayback CDX API] --> J
     J --> F[filter names by hand]
     F --> M{"in scope?"}
     M -.->|checked by eye| R[results]
@@ -379,7 +379,8 @@ If Subfinder is installed:
 sh4q scan your-domain.example --sub
 ```
 
-For passive Wayback URL history, install `waybackurls` separately and opt in:
+For passive Wayback URL history (no external tool needed -- sh4q queries the
+Wayback CDX API directly):
 
 ```bash
 sh4q scan your-domain.example --url-history

@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import json
-import urllib.request
+import asyncio
 import urllib.error
-from typing import Sequence
+import urllib.request
 
 from sh4q.plugins import Discovery, Plugin, PluginMetadata
 from sh4q.scope import ScopeEngine
@@ -46,6 +45,8 @@ def _select(values: list[str], limit: int) -> list[str]:
     for host in hosts:
         group = by_host[host]
         want = share[host]
+        if want == 0:
+            continue
         if len(group) <= want:
             chosen.extend(group)
             leftover += want - len(group)
@@ -56,7 +57,8 @@ def _select(values: list[str], limit: int) -> list[str]:
     # Hosts with less than their share free up budget; give it to the rest in
     # the same even-spread way rather than letting it fall to the alphabet.
     if leftover:
-        remaining = [v for v in values if v not in set(chosen)]
+        chosen_set = set(chosen)
+        remaining = [v for v in values if v not in chosen_set]
         if remaining:
             take = min(leftover, len(remaining))
             step = len(remaining) / take
@@ -73,7 +75,7 @@ class URLHistoryAdapter(Plugin):
     an external binary that may be missing or broken.
     """
 
-    metadata = PluginMetadata(name="url-history", timeout=60.0, risk_level="external-controlled")
+    metadata = PluginMetadata(name="url-history", timeout=60.0, risk_level="passive")
 
     CDX_API = "http://web.archive.org/cdx/search/cdx"
 
@@ -88,13 +90,19 @@ class URLHistoryAdapter(Plugin):
 
         Returns the raw original URLs from the `fl=original` field.
         """
+        # Fetch one more than the retention bound. CDX's positive limit
+        # returns the first N records; without the extra record, a larger
+        # archive looks complete and no truncation event is emitted.
         url = (
             f"{self.CDX_API}?url=*.{domain}"
-            f"&output=text&fl=original&collapse=urlkey&limit={self._max_urls}"
+            f"&output=text&fl=original&collapse=urlkey&limit={self._max_urls + 1}"
         )
-        try:
+        def fetch() -> str:
             with urllib.request.urlopen(url, timeout=30.0) as response:
-                body = response.read().decode("utf-8", errors="replace")
+                return response.read().decode("utf-8", errors="replace")
+
+        try:
+            body = await asyncio.to_thread(fetch)
         except (urllib.error.URLError, OSError, ValueError):
             return []
         urls: list[str] = []
@@ -128,6 +136,7 @@ class URLHistoryAdapter(Plugin):
                         "domain": target,
                         "retained": self._max_urls,
                         "available": len(urls),
+                        "available_at_least": True,
                         "source": self.metadata.name,
                     },
                 )

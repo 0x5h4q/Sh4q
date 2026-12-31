@@ -13,6 +13,7 @@ from sh4q.cli.branding import status_line
 #: durable stage status agrees with the record the stage wrote, rather than
 #: reporting a clean completion over a partial run.
 _TRUNCATION_KINDS = frozenset({
+    "ct_truncated",
     "discovered_dns_truncated",
     "discovered_http_truncated",
     "directory_truncated",

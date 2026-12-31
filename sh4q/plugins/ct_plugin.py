@@ -1,6 +1,6 @@
 import asyncio
 
-from sh4q.config.schema import DEFAULT_CT_SOURCES
+from sh4q.config.schema import DEFAULT_CT_SOURCES, EnrichmentConfig
 
 from .ct_connectors import (
     CTConnector,
@@ -9,7 +9,9 @@ from .ct_connectors import (
 )
 from .discovery import Discovery
 from .interface import Plugin, PluginMetadata
+from .name_selection import select_names
 from sh4q.network import RequestLimiter
+from sh4q.cli.branding import status_line
 
 
 class CTPlugin(Plugin):
@@ -40,6 +42,29 @@ class CTPlugin(Plugin):
         self._connector_timeout = 10.0
         self._successful_results: dict[tuple[str, str], set[str]] = {}
         self._terminal_results: dict[tuple[str, str], CTConnectorError] = {}
+        self._max_names = self._emission_cap(config)
+
+    @staticmethod
+    def _emission_cap(config) -> int:
+        """How many names this stage may emit into the durable event bus.
+
+        Clamped to ``enrichment.max_names_resolved`` whatever the CT setting
+        says, because a name that is emitted but never resolved costs a
+        durable event and buys nothing. Every discovery still reaches
+        evidence; the cap bounds how many of them are produced at all.
+        """
+        enrichment = (
+            config.enrichment if config is not None else EnrichmentConfig()
+        )
+        consumable = enrichment.max_names_resolved
+        requested = (
+            config.certificate_transparency.max_names_emitted
+            if config is not None
+            else None
+        )
+        if requested is None:
+            return consumable
+        return min(requested, consumable)
 
     async def _try_connector(
         self,
@@ -177,22 +202,50 @@ class CTPlugin(Plugin):
                 )
             )
 
-        for hostname in sorted(all_hostnames):
-            sources = sorted(
-                {
-                    source_name
-                    for source_name, hostnames, _, _ in results
-                    if hostname in hostnames
-                }
-            )
-
+        # One durable event per name, so the name count is the stage's cost.
+        # Select within the bound rather than emitting everything found: the
+        # providers between them returned ~131,000 names for one federal apex
+        # against a 3,000-name resolution bound, and draining the difference
+        # took hours of SQLite writes for names nothing would ever resolve.
+        # Provider agreement is the selection's first tier, so a name two
+        # providers saw outranks one only a single provider reported.
+        by_name = {
+            hostname: {
+                source_name
+                for source_name, hostnames, _, _ in results
+                if hostname in hostnames
+            }
+            for hostname in all_hostnames
+        }
+        selected = select_names(by_name, self._max_names)
+        for hostname in selected:
             discoveries.append(
                 Discovery(
                     kind="subdomain_found",
                     data={
                         "domain": target,
                         "hostname": hostname,
-                        "source": ",".join(sources),
+                        "source": ",".join(sorted(by_name[hostname])),
+                    },
+                )
+            )
+
+        if len(selected) < len(all_hostnames):
+            print(status_line(
+                f"CT emitted {len(selected)} of {len(all_hostnames)} name(s), "
+                f"capped at {self._max_names}; the rest were not retained",
+                "error",
+            ))
+            discoveries.append(
+                Discovery(
+                    kind="ct_truncated",
+                    data={
+                        "domain": target,
+                        "emitted": len(selected),
+                        "found": len(all_hostnames),
+                        "not_emitted": len(all_hostnames) - len(selected),
+                        "cap": self._max_names,
+                        "capped": True,
                     },
                 )
             )

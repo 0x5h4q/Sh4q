@@ -12,7 +12,7 @@ flowchart TD
     CLI["CLI<br><small>target, config or template, stage flags</small>"]
     RUNNER["Scan runner and scheduler<br><small>builds the plugin chain, orders it by dependency</small>"]
     GATE1{"Gate 1<br>authorize the target"}
-    STAGES["Stages<br><small>DNS, HTTP, CT, discovered DNS/HTTP, JavaScript,<br>Subfinder, Waybackurls, HTTPX, Katana,<br>virtual host, directory</small>"]
+    STAGES["Stages<br><small>DNS, HTTP, CT, discovered DNS/HTTP, JavaScript,<br>Subfinder, Wayback CDX, HTTPX, Katana,<br>virtual host, directory</small>"]
     BUS["Durable event bus<br><small>at-least-once delivery, retries, crash recovery</small>"]
     EVIDENCE[("Evidence<br><small>every observation, always</small>")]
     GATE2{"Gate 2<br>authorize each discovered destination"}

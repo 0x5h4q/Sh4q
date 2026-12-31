@@ -6,8 +6,9 @@ they are on PATH), and effective bounds. A dry-run performs Gate 1 and
 prints the resolved scope, stage list, request budget, and planned
 third-party disclosures without making a single network request.
 
-The stage bounds below mirror the defaults in ``sh4q/config/schema.py``
-so the disclosure matches what the scan will actually enforce.
+The stage bounds are built from the configuration the scan will run under,
+so the disclosure matches what the scan will actually enforce rather than
+the schema defaults.
 """
 
 from __future__ import annotations
@@ -23,24 +24,9 @@ from sh4q.cli.branding import (
     refusal,
     status_line,
 )
-from sh4q.config.schema import (
-    DEFAULT_CT_SOURCES,
-    EnrichmentConfig,
-    HttpxAdapterConfig,
-    RateLimitConfig,
-    TimeoutConfig,
-)
+from sh4q.config.schema import DEFAULT_CT_SOURCES, Sh4qConfig
 from sh4q.dependencies import dependency_reports, required_dependencies
-
-
-# ---------------------------------------------------------------------------
-# Defaults, pulled from the config schema so disclosure matches enforcement.
-# ---------------------------------------------------------------------------
-
-_DEFAULT_RATE = RateLimitConfig()
-_DEFAULT_ENRICHMENT = EnrichmentConfig()
-_DEFAULT_HTTPS = HttpxAdapterConfig()
-_DEFAULT_TIMEOUT = TimeoutConfig()
+from sh4q.plugins.ct_plugin import CTPlugin
 
 
 def _tool_on_path(executable: str) -> bool:
@@ -57,129 +43,148 @@ def _tool_on_path(executable: str) -> bool:
 # ``bound`` describes the effective limit the stage operates under.
 # ``passive`` is True for passive stages (no traffic beyond authorised
 # observation) and False for active-low / external-controlled stages.
+#
+# Built per call from the effective configuration, not at import time. The
+# bounds are the operator-facing claim about what a stage will do, so a config
+# that narrows a limit must see the narrowed number: a 1 req/s, 600-request
+# NASA VDP config was shown the schema's 2 req/s and 1000 requests, which is
+# the opposite of the number that mattered.
 # ---------------------------------------------------------------------------
 
-_STAGE_REGISTRY: dict[str, dict] = {
-    "dns": {
-        "name": "dns",
-        "risk_level": "passive",
-        "required_tool": None,
-        "bound": (
-            f"certificate transparency + resolution, "
-            f"{_DEFAULT_TIMEOUT.dns_seconds}s timeout"
-        ),
-        "passive": True,
-    },
-    "http": {
-        "name": "http",
-        "risk_level": "active-low",
-        "required_tool": None,
-        "bound": (
-            f"HTTP probe on authorised ports, "
-            f"{_DEFAULT_TIMEOUT.http_seconds}s timeout"
-        ),
-        "passive": False,
-    },
-    "ct": {
-        "name": "ct",
-        "risk_level": "passive",
-        "required_tool": None,
-        "bound": (
-            f"certificate transparency query, "
-            f"{_DEFAULT_TIMEOUT.dns_seconds}s timeout"
-        ),
-        "passive": True,
-    },
-    "subfinder": {
-        "name": "subfinder",
-        "risk_level": "external-controlled",
-        "required_tool": "subfinder",
-        "bound": (
-            f"subdomain enumeration, up to "
-            f"{_DEFAULT_ENRICHMENT.max_names_resolved} names resolved"
-        ),
-        "passive": False,
-    },
-    "discovered-dns": {
-        "name": "discovered-dns",
-        "risk_level": "passive",
-        "required_tool": None,
-        "bound": (
-            f"resolve up to {_DEFAULT_ENRICHMENT.max_names_resolved} "
-            f"discovered names"
-        ),
-        "passive": True,
-    },
-    "discovered-http": {
-        "name": "discovered-http",
-        "risk_level": "active-low",
-        "required_tool": None,
-        "bound": (
-            f"probe up to {_DEFAULT_ENRICHMENT.max_hosts_probed} hosts "
-            f"at {_DEFAULT_RATE.requests_per_second:g} req/s"
-        ),
-        "passive": False,
-    },
-    "httpx-fingerprint": {
-        "name": "httpx-fingerprint",
-        "risk_level": "external-controlled",
-        "required_tool": "httpx",
-        "bound": (
-            f"fingerprint up to {_DEFAULT_HTTPS.max_endpoints} endpoints"
-        ),
-        "passive": False,
-    },
-    "url-history": {
-        "name": "url-history",
-        "risk_level": "external-controlled",
-        "required_tool": "waybackurls",
-        "bound": (
-            f"retain up to {_DEFAULT_ENRICHMENT.max_historical_urls} "
-            f"historical URLs"
-        ),
-        "passive": False,
-    },
-    "javascript-extraction": {
-        "name": "javascript-extraction",
-        "risk_level": "passive",
-        "required_tool": None,
-        "bound": (
-            "extract from HTTP response samples, bounded script count"
-        ),
-        "passive": True,
-    },
-    "javascript-bundles": {
-        "name": "javascript-bundles",
-        "risk_level": "active-low",
-        "required_tool": None,
-        "bound": "bounded JavaScript bundle fetch",
-        "passive": False,
-    },
-    "katana": {
-        "name": "katana",
-        "risk_level": "external-controlled",
-        "required_tool": "katana",
-        "bound": "bounded crawl, depth 1, 30s duration",
-        "passive": False,
-    },
-    "vhost-discovery": {
-        "name": "vhost-discovery",
-        "risk_level": "active-low",
-        "required_tool": None,
-        "bound": "up to 500 candidates, 1 req/s, shared budget",
-        "passive": False,
-    },
-    "directory-discovery": {
-        "name": "directory-discovery",
-        "risk_level": "active-low",
-        "required_tool": None,
-        "bound": (
-            f"up to 200 paths, request budget "
-            f"{_DEFAULT_ENRICHMENT.max_hosts_probed}"
-        ),
-        "passive": False,
-    },
-}
+
+def _stage_registry(config: Sh4qConfig) -> dict[str, dict]:
+    """Return the stage table whose bounds reflect ``config``."""
+    timeout = config.timeout
+    enrichment = config.enrichment
+    rate = config.rate_limit
+    httpx_adapter = config.adapters.httpx
+    return {
+        "dns": {
+            "name": "dns",
+            "risk_level": "passive",
+            "required_tool": None,
+            "bound": (
+                f"certificate transparency + resolution, "
+                f"{timeout.dns_seconds}s timeout"
+            ),
+            "passive": True,
+        },
+        "http": {
+            "name": "http",
+            "risk_level": "active-low",
+            "required_tool": None,
+            "bound": (
+                f"HTTP probe on authorised ports, "
+                f"{timeout.http_seconds}s timeout"
+            ),
+            "passive": False,
+        },
+        "ct": {
+            "name": "ct",
+            "risk_level": "passive",
+            "required_tool": None,
+            "bound": (
+                f"certificate transparency query, emit at most "
+                f"{CTPlugin._emission_cap(config)} name(s), "
+                f"{timeout.dns_seconds}s timeout"
+            ),
+            "passive": True,
+        },
+        "subfinder": {
+            "name": "subfinder",
+            "risk_level": "external-controlled",
+            "required_tool": "subfinder",
+            "bound": (
+                f"subdomain enumeration, up to "
+                f"{enrichment.max_names_resolved} names resolved"
+            ),
+            "passive": False,
+        },
+        "discovered-dns": {
+            "name": "discovered-dns",
+            "risk_level": "passive",
+            "required_tool": None,
+            "bound": (
+                f"resolve up to {enrichment.max_names_resolved} "
+                f"discovered names"
+            ),
+            "passive": True,
+        },
+        "discovered-http": {
+            "name": "discovered-http",
+            "risk_level": "active-low",
+            "required_tool": None,
+            "bound": (
+                f"probe up to {enrichment.max_hosts_probed} hosts "
+                f"at {rate.requests_per_second:g} req/s"
+            ),
+            "passive": False,
+        },
+        "httpx-fingerprint": {
+            "name": "httpx-fingerprint",
+            "risk_level": "external-controlled",
+            "required_tool": "httpx",
+            "bound": (
+                f"fingerprint up to {httpx_adapter.max_endpoints} endpoints"
+            ),
+            "passive": False,
+        },
+        "url-history": {
+            "name": "url-history",
+            # Native HTTP to the Wayback CDX API, not an external process:
+            # no tool to require and nothing for a third party to control.
+            "risk_level": "passive",
+            "required_tool": None,
+            "bound": (
+                f"retain up to {enrichment.max_historical_urls} "
+                f"historical URLs"
+            ),
+            "passive": True,
+        },
+        "javascript-extraction": {
+            "name": "javascript-extraction",
+            "risk_level": "passive",
+            "required_tool": None,
+            "bound": (
+                "extract from HTTP response samples, bounded script count"
+            ),
+            "passive": True,
+        },
+        "javascript-bundles": {
+            "name": "javascript-bundles",
+            "risk_level": "active-low",
+            "required_tool": None,
+            "bound": "bounded JavaScript bundle fetch",
+            "passive": False,
+        },
+        "katana": {
+            "name": "katana",
+            "risk_level": "external-controlled",
+            "required_tool": "katana",
+            "bound": "bounded crawl, depth 1, 30s duration",
+            "passive": False,
+        },
+        "vhost-discovery": {
+            "name": "vhost-discovery",
+            "risk_level": "active-low",
+            "required_tool": None,
+            "bound": (
+                f"up to 500 candidates, "
+                f"{rate.requests_per_second:g} req/s, shared budget"
+            ),
+            "passive": False,
+        },
+        "directory-discovery": {
+            "name": "directory-discovery",
+            "risk_level": "active-low",
+            "required_tool": None,
+            "bound": (
+                f"up to 200 paths, request budget "
+                f"{enrichment.max_hosts_probed}"
+            ),
+            "passive": False,
+        },
+    }
 
 # Template stage name -> internal plugin stage names it expands to.
 _TEMPLATE_STAGE_EXPANSION: dict[str, list[str]] = {
@@ -220,6 +225,17 @@ class ScanPlan:
     planned_disclosures: tuple
     request_budget: int
     dry_run: bool
+    #: The authorisation perimeter the scan will run under. Carried on the
+    #: plan because a dry run exists to show the resolved scope, and this
+    #: section used to print "80, 443 (default narrow scope)" as a literal
+    #: whatever the config said.
+    scope_targets: tuple[str, ...] = ()
+    scope_excluded: tuple[str, ...] = ()
+    scope_ports: tuple[int, ...] = (80, 443)
+    allow_private_addresses: bool = False
+    #: Path of the configuration file the scope came from, or None when the
+    #: scope is the narrow default derived from the target.
+    config_path: str | None = None
 
 
 def _tool_availability() -> dict[str, bool]:
@@ -355,13 +371,21 @@ def plan_scan(
     directories: bool = False,
     profile: str | None = None,
     ct_sources: tuple[str, ...] = DEFAULT_CT_SOURCES,
+    config: Sh4qConfig | None = None,
+    config_path: str | None = None,
     dry_run: bool = False,
 ) -> ScanPlan:
     """Build a complete pre-scan plan for disclosure or dry-run.
 
     Does not contact the network. Resolves stages, checks tool availability,
     and gathers planned third-party disclosures.
+
+    ``config`` is the configuration the scan will run under. Every bound and
+    the request budget are read from it, so the disclosure states the limits
+    that will be enforced. Omitting it plans against the schema defaults,
+    which is what a scan without ``--config`` runs under anyway.
     """
+    effective = config if config is not None else Sh4qConfig()
     flags = resolve_stage_flags(
         template_stages=None,
         profile=profile,
@@ -378,10 +402,11 @@ def plan_scan(
 
     internal_stages = _resolve_internal_stages(**flags)
 
+    registry = _stage_registry(effective)
     availability = _tool_availability()
     stage_plans: list[StagePlan] = []
     for name in internal_stages:
-        spec = _STAGE_REGISTRY[name]
+        spec = registry[name]
         tool = spec["required_tool"]
         stage_plans.append(
             StagePlan(
@@ -404,12 +429,8 @@ def plan_scan(
 
     planned = planned_disclosures(
         ct_sources=ct_sources,
-        adapters=tuple(
-            sp.required_tool
-            for sp in stage_plans
-            if sp.required_tool is not None
-        ),
-        resolves_names=flags["resolve"] or flags["sub"],
+        adapters=tuple(sp.name for sp in stage_plans),
+        resolves_names=True,  # the default DNS stage resolves the target
     )
 
     return ScanPlan(
@@ -417,8 +438,13 @@ def plan_scan(
         stages=tuple(stage_plans),
         missing_tools=missing_tools,
         planned_disclosures=planned,
-        request_budget=_DEFAULT_RATE.budget,
+        request_budget=effective.rate_limit.budget,
         dry_run=dry_run,
+        scope_targets=tuple(effective.scope.targets),
+        scope_excluded=tuple(effective.scope.excluded),
+        scope_ports=tuple(effective.scope.ports),
+        allow_private_addresses=effective.scope.allow_private_addresses,
+        config_path=config_path,
     )
 
 
@@ -593,7 +619,19 @@ def render_dry_run(plan: ScanPlan, gate_decision, narrow: bool = False) -> str:
     lines.append(f"  {_SECTION['scope']} SCOPE")
     lines.append("  -----")
     lines.append(f"  Target   {plan.target}")
-    lines.append(f"  Ports    80, 443 (default narrow scope)")
+    authorised = ", ".join(plan.scope_targets) or plan.target
+    origin = "" if plan.config_path else " (default narrow scope)"
+    lines.append(f"  Roots    {authorised}{origin}")
+    if plan.scope_excluded:
+        lines.append(f"  Excluded {', '.join(plan.scope_excluded)}")
+    ports = ", ".join(str(port) for port in plan.scope_ports) or "any"
+    lines.append(f"  Ports    {ports}")
+    lines.append(
+        "  Private  "
+        + ("allowed" if plan.allow_private_addresses else "denied (reserved and non-public addresses)")
+    )
+    if plan.config_path:
+        lines.append(f"  Config   {plan.config_path}")
     lines.append("")
 
     lines.append(render_scan_plan(plan, narrow=narrow))

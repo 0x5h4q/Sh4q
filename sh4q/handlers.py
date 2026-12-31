@@ -303,8 +303,10 @@ def make_discovery_handler(
         display_bounded(
             "historical URL notices",
             status_line(
-                f"URL history limited to {data.get('retained', 0)} of {data.get('available', '?')} URLs; "
-                "raw provider output remains in evidence", "error"
+                f"URL history retained {data.get('retained', 0)} of "
+                f"{'at least ' if data.get('available_at_least') else ''}"
+                f"{data.get('available', '?')} returned URL(s); "
+                "later archive records may not have been queried", "error"
             ),
             limit=1,
         )
@@ -476,6 +478,17 @@ def make_discovery_handler(
             f"INCOMPLETE discovered-http reached {data.get('reached', 0)} of "
             f"{data.get('total', 0)} host(s) before its deadline; "
             f"{not_reached} were not contacted",
+            "error",
+        ))
+
+    async def _ct_truncated(kind, data, source_plugin, scan_target, event_scan_run_id, event) -> None:
+        not_emitted = data.get("not_emitted", 0)
+        if stats is not None:
+            stats["ct_names_not_emitted"] = not_emitted
+        print(status_line(
+            f"INCOMPLETE ct emitted {data.get('emitted', 0)} of "
+            f"{data.get('found', 0)} name(s), capped at {data.get('cap', '?')}; "
+            f"{not_emitted} were not retained",
             "error",
         ))
 
@@ -682,6 +695,7 @@ def make_discovery_handler(
         "vhost_budget_denied": _vhost_budget_denied,
         "discovered_http_truncated": _discovered_http_truncated,
         "discovered_dns_truncated": _discovered_dns_truncated,
+        "ct_truncated": _ct_truncated,
         "vhost_partial": _vhost_partial,
         "directory_observation": _directory_observation,
         "directory_error": _directory_error,
