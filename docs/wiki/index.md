@@ -79,6 +79,6 @@ Some topics overlap with existing files in `docs/` (such as `operator_reference.
 - **Database:** `./sh4q-output/sh4q.db` by default — treat it as sensitive engagement data
 - **CI:** GitHub Actions workflows are disabled (account billing lock); the offline suite is run locally before every release
 
-Sh4q is released under the [MIT License](https://github.com/Cyber-Freak999/Sh4q/blob/main/LICENSE). Current release: **v1.5.0**.
+Sh4q is released under the [MIT License](https://github.com/0x5h4q/Sh4q/blob/main/LICENSE). Current release: **v1.5.0**.
 
 

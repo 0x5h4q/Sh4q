@@ -70,6 +70,6 @@ ATT&CK tags are checked as well. pySigma downloads the enterprise ATT&CK bundle 
 
 Each release is validated locally after the offline suite passes: documentation QA, configuration-schema checks, CLI version/help, a fresh-wheel installation, schema migration on a pre-existing database, and end-to-end scans against authorized targets. Releases are published by hand after local verification.
 
-See [docs/current_state.md](https://github.com/Cyber-Freak999/Sh4q/blob/main/docs/current_state.md) in the repository for the full maintainer guide, acceptance checklist, and development order.
+See [docs/current_state.md](https://github.com/0x5h4q/Sh4q/blob/main/docs/current_state.md) in the repository for the full maintainer guide, acceptance checklist, and development order.
 
 

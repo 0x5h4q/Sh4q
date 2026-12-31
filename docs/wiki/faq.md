@@ -14,7 +14,7 @@ Linux, Python 3.11+, and Git. It is a local, single-user CLI backed by SQLite.
 
 ## How do I install Sh4q?
 
-See [Installation](installation.md). The recommended approach is a virtualenv with `pip install -e .`, or `pipx install git+https://github.com/Cyber-Freak999/Sh4q.git@main`.
+See [Installation](installation.md). The recommended approach is a virtualenv with `pip install -e .`, or `pipx install git+https://github.com/0x5h4q/Sh4q.git@main`.
 
 ## What external tools does Sh4q need?
 
@@ -87,6 +87,6 @@ Press `Ctrl+C` once. Unfinished durable events are recovered on the next scan; i
 
 ## Where can I give feedback?
 
-See [docs/feedback.md](https://github.com/Cyber-Freak999/Sh4q/blob/main/docs/feedback.md) in the repository.
+See [docs/feedback.md](https://github.com/0x5h4q/Sh4q/blob/main/docs/feedback.md) in the repository.
 
 

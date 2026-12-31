@@ -4,8 +4,8 @@ Sh4q welcomes contributions. It is a research prototype for authorised reconnais
 
 ## Before you contribute
 
-- Read [docs/current_state.md](https://github.com/Cyber-Freak999/Sh4q/blob/main/docs/current_state.md) in the repository — it is the primary orientation document for maintainers and describes the current product, how its parts fit together, and the checks required before work moves forward.
-- Read [CONTRIBUTING.md](https://github.com/Cyber-Freak999/Sh4q/blob/main/CONTRIBUTING.md) in the repository for the project's contribution process.
+- Read [docs/current_state.md](https://github.com/0x5h4q/Sh4q/blob/main/docs/current_state.md) in the repository — it is the primary orientation document for maintainers and describes the current product, how its parts fit together, and the checks required before work moves forward.
+- Read [CONTRIBUTING.md](https://github.com/0x5h4q/Sh4q/blob/main/CONTRIBUTING.md) in the repository for the project's contribution process.
 - Read [Scope & Policy](scope-and-policy.md) — Gate 1 and Gate 2 are core invariants. New features must not bypass them.
 - Read [Known Limitations](limitations.md) — behaviours explicitly out of scope.
 

@@ -23,7 +23,7 @@ Run `sh4q doctor` after installation to see which optional tools are on `PATH`. 
 ## Install from source (recommended for development)
 
 ```bash
-git clone https://github.com/Cyber-Freak999/Sh4q.git sh4q
+git clone https://github.com/0x5h4q/Sh4q.git sh4q
 cd sh4q
 python3 -m venv venv
 source venv/bin/activate
@@ -40,7 +40,7 @@ sh4q --help
 ## Install with pipx (globally available, isolated dependencies)
 
 ```bash
-pipx install git+https://github.com/Cyber-Freak999/Sh4q.git@main
+pipx install git+https://github.com/0x5h4q/Sh4q.git@main
 ```
 
 `@main` is recommended: it is where fixes land, and work merges only with the offline suite green. Swap `main` for a tag such as `v1.5.0` when you need a fixed snapshot.

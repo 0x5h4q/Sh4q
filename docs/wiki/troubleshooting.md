@@ -87,6 +87,6 @@ Colour is used only when output is an interactive terminal. Piped or redirected 
 - Re-read [Scope & Policy](scope-and-policy.md) for Gate 1 / Gate 2 behaviour.
 - Re-read [Known Limitations](limitations.md) for behaviours explicitly out of scope.
 - Check `sh4q events --status FAILED --details` for recorded provider, DNS, HTTP, and adapter failures.
-- See [Feedback](https://github.com/Cyber-Freak999/Sh4q/blob/main/docs/feedback.md) in the repository for how to report problems.
+- See [Feedback](https://github.com/0x5h4q/Sh4q/blob/main/docs/feedback.md) in the repository for how to report problems.
 
 

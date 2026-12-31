@@ -71,6 +71,6 @@ If a reviewer asks "what did the scan contact?", the scan ID, evidence index, fa
 
 ## Disclaimer
 
-This is an illustrative example only; use real targets only with written permission. Sh4q is released under the MIT License and is provided as-is, without warranty. See the [LICENSE](https://github.com/Cyber-Freak999/Sh4q/blob/main/LICENSE) and [SECURITY policy](https://github.com/Cyber-Freak999/Sh4q/blob/main/SECURITY.md).
+This is an illustrative example only; use real targets only with written permission. Sh4q is released under the MIT License and is provided as-is, without warranty. See the [LICENSE](https://github.com/0x5h4q/Sh4q/blob/main/LICENSE) and [SECURITY policy](https://github.com/0x5h4q/Sh4q/blob/main/SECURITY.md).
 
 
