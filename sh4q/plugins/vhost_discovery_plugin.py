@@ -38,6 +38,7 @@ class VhostDiscoveryPlugin(Plugin):
         endpoint_port: int = 443,
         request_interval: float = 1.0,
         limiter: RequestLimiter | None = None,
+        proxy: str | None = None,
     ):
         if max_candidates < 1:
             raise ValueError("max_candidates must be positive")
@@ -51,7 +52,7 @@ class VhostDiscoveryPlugin(Plugin):
         self._discovered_candidates: list[str] = []
         self._max_candidates = max_candidates
         self._client_factory = client_factory or (
-            lambda: ScopedHTTPClient(scope, timeout=15.0, limiter=limiter)
+            lambda: ScopedHTTPClient(scope, timeout=15.0, limiter=limiter, proxy=proxy)
         )
         self._scheme = endpoint_scheme
         self._port = endpoint_port

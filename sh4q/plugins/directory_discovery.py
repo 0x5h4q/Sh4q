@@ -73,7 +73,7 @@ def load_candidates(path: str | Path, *, max_paths: int = 200, max_length: int =
 class DirectoryDiscoveryPlugin(Plugin):
     metadata = PluginMetadata(name="directory-discovery", dependencies=["http"], timeout=900.0, risk_level="active-low", retry_on_timeout=False)
 
-    def __init__(self, scope: ScopeEngine, candidates_file: str | Path, *, max_paths: int = 200, request_budget: int = 200, client_factory=None, limiter: RequestLimiter | None = None, endpoint_scheme: str = "https", endpoint_port: int = 443):
+    def __init__(self, scope: ScopeEngine, candidates_file: str | Path, *, max_paths: int = 200, request_budget: int = 200, client_factory=None, limiter: RequestLimiter | None = None, endpoint_scheme: str = "https", endpoint_port: int = 443, proxy: str | None = None):
         if max_paths < 1 or request_budget < 1:
             raise ValueError("directory discovery limits must be positive")
         if endpoint_scheme not in {"http", "https"}:
@@ -84,7 +84,7 @@ class DirectoryDiscoveryPlugin(Plugin):
         self._file = candidates_file
         self._max_paths = max_paths
         self._request_budget = request_budget
-        self._client_factory = client_factory or (lambda: ScopedHTTPClient(scope, timeout=15.0, limiter=limiter))
+        self._client_factory = client_factory or (lambda: ScopedHTTPClient(scope, timeout=15.0, limiter=limiter, proxy=proxy))
 
     async def execute(self, target: str) -> list[Discovery]:
         loaded = load_candidates(self._file, max_paths=self._max_paths)
