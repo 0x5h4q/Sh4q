@@ -185,13 +185,26 @@ def planned_disclosures(
     ct_sources=(),
     adapters=(),
     resolves_names: bool = False,
+    proxy: str | None = None,
 ) -> tuple[Disclosure, ...]:
     """What a scan is about to disclose, before it runs.
 
     Printed, never prompted. The same tool runs under `--progress jsonl` and
     from a scheduled job, and a blocking confirmation would hang both.
+
+    When a proxy is configured for native HTTP traffic, the proxy operator
+    learns every destination Sh4q contacts through it, so it is listed as an
+    observed third party.
     """
     planned: list[Disclosure] = []
+    if proxy is not None:
+        planned.append(Disclosure(
+            service=proxy,
+            fidelity=OBSERVED,
+            via="proxy",
+            subjects=0,
+            detail="all native HTTP traffic proxied",
+        ))
     for source in ct_sources:
         planned.append(Disclosure(
             service=CT_SERVICE_HOSTS.get(source, source),
