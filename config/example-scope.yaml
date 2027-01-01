@@ -55,3 +55,14 @@ adapters:
   httpx:
     max_endpoints: 200
     timeout_seconds: 120.0
+
+# Outbound proxy for native HTTP traffic only. Disabled by default.
+# Certificate-transparency connectors and external adapters do not inherit
+# this setting. When enabled, IP pinning is disabled and the proxy performs
+# remote DNS; scope authorization still runs before every request.
+# proxy:
+#   scheme: "http"
+#   host: "127.0.0.1"
+#   port: 8080
+#   username: ""
+#   password: ""
