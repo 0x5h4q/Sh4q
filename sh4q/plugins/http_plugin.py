@@ -46,6 +46,7 @@ class HTTPPlugin(Plugin):
         client_factory: Callable | None = None,
         limiter: RequestLimiter | None = None,
         resolver: Callable | None = None,
+        proxy: str | None = None,
         enforce_overall_probe_timeout: bool = True,
         include_html_sample: bool = False,
         timeout: float | None = None,
@@ -73,6 +74,7 @@ class HTTPPlugin(Plugin):
                 timeout=self._probe_timeout,
                 limiter=limiter,
                 resolver=resolver,
+                proxy=proxy,
             )
         )
 

@@ -81,16 +81,31 @@ class ScopedHTTPClient:
         resolver: Callable[[str, int], Awaitable[list[str]]] | None = None,
         verify: bool | str = True,
         limiter: RequestLimiter | None = None,
+        proxy: httpx.Proxy | str | None = None,
     ):
         self._scope = scope
         self._limiter = limiter
         self._max_redirects = max(0, max_redirects)
         self._resolver = resolver or self._resolve
-        self._client = httpx.AsyncClient(
-            timeout=timeout,
-            follow_redirects=False,
-            transport=_PinnedIPTransport(transport, verify=verify),
-        )
+        if proxy is None:
+            # Direct traffic: pin the policy-approved IP and use local DNS.
+            self._client = httpx.AsyncClient(
+                timeout=timeout,
+                follow_redirects=False,
+                transport=_PinnedIPTransport(transport, verify=verify),
+            )
+        else:
+            # Proxied traffic: httpx ignores proxy= when an explicit
+            # transport= is set, so _PinnedIPTransport (which needs local DNS
+            # and IP pinning) must not be used here. The proxy performs remote
+            # DNS and connects to the destination; scope authorization in
+            # _authorize_url still runs before every request, so the proxy
+            # never sees an out-of-scope destination.
+            self._client = httpx.AsyncClient(
+                timeout=timeout,
+                follow_redirects=False,
+                proxy=proxy,
+            )
 
     async def __aenter__(self) -> "ScopedHTTPClient":
         await self._client.__aenter__()

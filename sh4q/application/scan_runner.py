@@ -219,6 +219,19 @@ async def run_scan(
     config = load_config(config_path) if config_path else default_config(target)
     config_hash = _config_hash(config)
 
+    # Build the outbound proxy URL from config, if any. Format:
+    # scheme://[username:password@]host:port. CT connectors and external
+    # adapters do not inherit this setting — only native HTTP traffic is
+    # proxied. When a proxy is set, IP pinning is disabled and the proxy
+    # performs remote DNS; scope authorization still runs before every
+    # request, so the proxy never sees an out-of-scope destination.
+    proxy_url: str | None = None
+    if config.proxy is not None:
+        auth = ""
+        if config.proxy.username:
+            auth = f"{config.proxy.username}:{config.proxy.password or ''}@"
+        proxy_url = f"{config.proxy.scheme}://{auth}{config.proxy.host}:{config.proxy.port}"
+
     # Resolve the stage list that will run, for execution identity.
     stages = ", ".join(
         name
@@ -355,6 +368,7 @@ async def run_scan(
                 limiter=limiter,
                 include_html_sample=include_html_sample,
                 timeout=config.timeout.http_seconds,
+                proxy=proxy_url,
             ),
         ]
         # Certificate transparency looks for subdomains of the target. On a
@@ -391,11 +405,13 @@ async def run_scan(
             plugins.append(VhostDiscoveryPlugin(
                 scope, vhosts_file, candidates=vhost_candidates, limiter=limiter,
                 endpoint_scheme=sweep_scheme, endpoint_port=sweep_port,
+                proxy=proxy_url,
             ))
         if include_directories:
             plugins.append(DirectoryDiscoveryPlugin(
                 scope, directories_file, limiter=limiter,
                 endpoint_scheme=sweep_scheme, endpoint_port=sweep_port,
+                proxy=proxy_url,
             ))
         if include_url_history:
             plugins.append(
@@ -454,6 +470,7 @@ async def run_scan(
                         scope,
                         timeout=config.timeout.http_seconds,
                         limiter=limiter,
+                        proxy=proxy_url,
                     ) as client:
                         response, body, truncated = await client.get_text_bounded(
                             url, JavaScriptExtractionLimits().max_script_bytes
@@ -552,6 +569,7 @@ async def run_scan(
                 ) if enabled
             ),
             resolves_names=True,
+            proxy=proxy_url,
         )
         if planned:
             services = list(dict.fromkeys(item.service for item in planned))

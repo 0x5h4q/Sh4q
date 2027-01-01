@@ -427,10 +427,19 @@ def plan_scan(
         sorted(t for t in requested_tools if not availability.get(t, False))
     )
 
+    # Build the outbound proxy URL from config, if any.
+    proxy_url: str | None = None
+    if effective.proxy is not None:
+        auth = ""
+        if effective.proxy.username:
+            auth = f"{effective.proxy.username}:{effective.proxy.password or ''}@"
+        proxy_url = f"{effective.proxy.scheme}://{auth}{effective.proxy.host}:{effective.proxy.port}"
+
     planned = planned_disclosures(
         ct_sources=ct_sources,
         adapters=tuple(sp.name for sp in stage_plans),
         resolves_names=True,  # the default DNS stage resolves the target
+        proxy=proxy_url,
     )
 
     return ScanPlan(

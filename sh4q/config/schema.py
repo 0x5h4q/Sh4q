@@ -108,6 +108,34 @@ class AdaptersConfig(BaseModel):
     httpx: HttpxAdapterConfig = Field(default_factory=HttpxAdapterConfig)
 
 
+class ProxyConfig(BaseModel):
+    """Outbound proxy for native HTTP traffic.
+
+    Only native Sh4q HTTP(S) traffic is proxied (HTTP probe, virtual-host
+    discovery, directory discovery, JavaScript bundle fetching).
+    Certificate-transparency connectors and external adapters (Subfinder,
+    ProjectDiscovery httpx) do not inherit this setting and remain direct.
+
+    When a proxy is configured, IP pinning is disabled and the proxy performs
+    remote DNS. Host:port scope authorization still runs before every request,
+    so the proxy never sees an out-of-scope destination.
+    """
+
+    scheme: Literal["http", "https"] = Field(default="http")
+    host: str
+    port: int = Field(ge=1, le=65535)
+    username: str | None = None
+    password: str | None = None
+
+    @field_validator("scheme", mode="before")
+    @classmethod
+    def _validate_scheme(cls, value: str) -> str:
+        normalized = value.lower()
+        if normalized not in ("http", "https"):
+            raise ValueError("proxy scheme must be 'http' or 'https'")
+        return normalized
+
+
 class Sh4qConfig(BaseModel):
     schema_version: Literal[CURRENT_CONFIG_SCHEMA_VERSION] = (
         CURRENT_CONFIG_SCHEMA_VERSION
@@ -117,6 +145,7 @@ class Sh4qConfig(BaseModel):
     timeout: TimeoutConfig = Field(default_factory=TimeoutConfig)
     output: OutputConfig = Field(default_factory=OutputConfig)
     adapters: AdaptersConfig = Field(default_factory=AdaptersConfig)
+    proxy: ProxyConfig | None = None
     enrichment: EnrichmentConfig = Field(default_factory=EnrichmentConfig)
     certificate_transparency: CertificateTransparencyConfig = Field(
         default_factory=CertificateTransparencyConfig
